@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProHealth OS 2.0 - 頂級健康分析儀表板</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&family=Noto+Sans+TC:wght@300;400;700;900&display=swap');
+        
+        :root {
+            --accent: #3b82f6;
+            --accent-soft: #dbeafe;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans TC', sans-serif;
+            background: #0f172a; /* 深色專業背景 */
+            color: #f8fafc;
+            min-height: 100vh;
+        }
+
+        .neo-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 2.5rem;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .neo-card:hover {
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+        }
+
+        .stat-value {
+            background: linear-gradient(135deg, #60a5fa, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-feature-settings: "tnum";
+        }
+
+        .input-field {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            transition: all 0.3s ease;
+        }
+
+        .input-field:focus {
+            border-color: var(--accent);
+            background: rgba(15, 23, 42, 0.9);
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+        }
+
+        .tab-btn.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        /* 隱藏捲軸 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        @keyframes countUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-data { animation: countUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+    <div class="max-w-[1400px] mx-auto">
+        <!-- 頂部導覽 -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-12 gap-6">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/30">
+                    <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                </div>
+                <div>
+                    <h1 class="text-3xl font-black tracking-tighter">ProHealth <span class="text-blue-500">OS 2.0</span></h1>
+                    <p class="text-slate-400 text-sm font-medium uppercase tracking-widest">Biometric Intelligence System</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 bg-slate-800/50 p-2 rounded-2xl border border-white/5">
+                <div id="status-dot" class="w-3 h-3 bg-emerald-500 rounded-full animate-pulse"></div>
+                <span class="text-xs font-bold text-slate-300">系統運作正常</span>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 xl:grid-cols-4 gap-8">
+            <!-- 左側：生理數據採集 -->
+            <aside class="xl:col-span-1 space-y-6">
+                <div class="neo-card p-8">
+                    <h2 class="text-lg font-bold mb-8 flex items-center gap-2">
+                        <span class="w-1.5 h-5 bg-blue-500 rounded-full"></span>生理參量輸入
+                    </h2>
+
+                    <div class="space-y-6">
+                        <!-- 性別切換 -->
+                        <div class="flex p-1 bg-slate-900/50 rounded-2xl border border-white/5">
+                            <button onclick="setGender('male')" id="m-btn" class="flex-1 py-3 rounded-xl text-sm font-bold transition-all active">男性</button>
+                            <button onclick="setGender('female')" id="f-btn" class="flex-1 py-3 rounded-xl text-sm font-bold transition-all text-slate-500">女性</button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">年齡</label>
+                                <input type="number" id="age" value="28" class="input-field w-full p-4 rounded-2xl font-bold outline-none">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">活動係數</label>
+                                <select id="activity" class="input-field w-full p-4 rounded-2xl font-bold outline-none text-xs">
+                                    <option value="1.2">久坐</option>
+                                    <option value="1.375">輕量</option>
+                                    <option value="1.55" selected>中度</option>
+                                    <option value="1.725">高度</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">身高 (cm)</label>
+                            <input type="number" id="height" placeholder="175" class="input-field w-full p-4 rounded-2xl font-bold outline-none">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">體重 (kg)</label>
+                            <input type="number" id="weight" placeholder="70" class="input-field w-full p-4 rounded-2xl font-bold outline-none">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">腰圍 (cm) - 選擇性</label>
+                            <input type="number" id="waist" placeholder="80" class="input-field w-full p-4 rounded-2xl font-bold outline-none">
+                        </div>
+
+                        <button onclick="runDiagnostic()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-5 rounded-3xl font-black text-lg shadow-2xl shadow-blue-500/20 transition-all hover:-translate-y-1">
+                            執行深度分析
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 中間與右側：分析結果 -->
+            <main class="xl:col-span-3 space-y-8">
+                <!-- 核心指標 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="neo-card p-6 border-b-4 border-blue-500">
+                        <p class="text-[10px] font-black text-slate-500 uppercase">BMI 指數</p>
+                        <div class="flex items-baseline gap-1">
+                            <h3 id="res-bmi" class="text-4xl font-black stat-value">--</h3>
+                        </div>
+                        <p id="res-bmi-st" class="text-xs font-bold mt-2 text-slate-400">等待輸入...</p>
+                    </div>
+                    <div class="neo-card p-6 border-b-4 border-purple-500">
+                        <p class="text-[10px] font-black text-slate-500 uppercase">體脂率估計 (BFP)</p>
+                        <h3 id="res-bfp" class="text-4xl font-black stat-value">--</h3>
+                        <p class="text-xs font-bold mt-2 text-slate-400">科學建模推算</p>
+                    </div>
+                    <div class="neo-card p-6 border-b-4 border-emerald-500">
+                        <p class="text-[10px] font-black text-slate-500 uppercase">每日總消耗 (TDEE)</p>
+                        <h3 id="res-tdee" class="text-4xl font-black stat-value">--</h3>
+                        <p class="text-xs font-bold mt-2 text-slate-400">kcal / 每日</p>
+                    </div>
+                    <div class="neo-card p-6 border-b-4 border-orange-500">
+                        <p class="text-[10px] font-black text-slate-500 uppercase">基礎飲水建議</p>
+                        <h3 id="res-water" class="text-4xl font-black stat-value">--</h3>
+                        <p class="text-xs font-bold mt-2 text-slate-400">ml / 每日</p>
+                    </div>
+                </div>
+
+                <!-- 詳細報告與圖表 -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- 營養素比例 -->
+                    <div class="neo-card p-8">
+                        <h2 class="text-lg font-bold mb-6">Macro 營養素配比建議</h2>
+                        <div id="macro-container" class="space-y-6">
+                            <!-- 由 JS 生成 -->
+                            <p class="text-slate-500 italic text-sm">請先執行深度分析以查看建議...</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 趨勢圖 -->
+                    <div class="neo-card p-8">
+                        <h2 class="text-lg font-bold mb-6">身體組成趨勢</h2>
+                        <div class="h-[250px]">
+                            <canvas id="healthChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI 健康診斷報告 -->
+                <div id="ai-report-card" class="neo-card p-8 opacity-50">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="w-10 h-10 bg-slate-800 rounded-xl flex items-center justify-center">
+                            <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        </div>
+                        <h2 class="text-xl font-bold">智能診斷報告 <span class="text-xs font-normal text-slate-500 ml-2">Powered by BioAlgo</span></h2>
+                    </div>
+                    <div id="report-text" class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div class="text-slate-400 text-sm italic col-span-3 text-center py-10">等待數據採集以生成報告...</div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        let gender = 'male';
+        let history = JSON.parse(localStorage.getItem('prohealth_v2_data')) || [];
+        let chart;
+
+        function setGender(g) {
+            gender = g;
+            document.getElementById('m-btn').className = `flex-1 py-3 rounded-xl text-sm font-bold transition-all ${g === 'male' ? 'bg-blue-600 text-white' : 'text-slate-500'}`;
+            document.getElementById('f-btn').className = `flex-1 py-3 rounded-xl text-sm font-bold transition-all ${g === 'female' ? 'bg-blue-600 text-white' : 'text-slate-500'}`;
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('healthChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: history.map(h => h.date).reverse(),
+                    datasets: [{
+                        label: 'BMI 紀錄',
+                        data: history.map(h => h.bmi).reverse(),
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#64748b' } },
+                        x: { grid: { display: false }, ticks: { color: '#64748b' } }
+                    }
+                }
+            });
+        }
+
+        function runDiagnostic() {
+            const age = parseInt(document.getElementById('age').value);
+            const height = parseFloat(document.getElementById('height').value);
+            const weight = parseFloat(document.getElementById('weight').value);
+            const waist = parseFloat(document.getElementById('waist').value);
+            const activity = parseFloat(document.getElementById('activity').value);
+
+            if (!height || !weight) return alert("關鍵生理指標不能為空");
+
+            // 1. BMI
+            const bmi = (weight / ((height/100)**2)).toFixed(1);
+
+            // 2. BFP (體脂率估算 - Deurenberg 公式)
+            const bfp = (1.20 * bmi + 0.23 * age - (gender === 'male' ? 16.2 : 5.4)).toFixed(1);
+
+            // 3. TDEE
+            const bmr = (10 * weight) + (6.25 * height) - (5 * age) + (gender === 'male' ? 5 : -161);
+            const tdee = Math.round(bmr * activity);
+
+            // 4. 水分
+            const water = Math.round(weight * 35);
+
+            // 更新 UI
+            updateUI(bmi, bfp, tdee, water, waist, height);
+            saveData(bmi);
+        }
+
+        function updateUI(bmi, bfp, tdee, water, waist, height) {
+            const card = document.getElementById('ai-report-card');
+            card.classList.remove('opacity-50');
+            
+            document.getElementById('res-bmi').innerText = bmi;
+            document.getElementById('res-bfp').innerText = bfp + "%";
+            document.getElementById('res-tdee').innerText = tdee;
+            document.getElementById('res-water').innerText = water;
+
+            // BMI 狀態
+            const st = document.getElementById('res-bmi-st');
+            if (bmi < 18.5) { st.innerText = "體重過輕"; st.className = "text-xs font-bold mt-2 text-blue-400"; }
+            else if (bmi < 24) { st.innerText = "理想體位"; st.className = "text-xs font-bold mt-2 text-emerald-400"; }
+            else { st.innerText = "警戒範圍"; st.className = "text-xs font-bold mt-2 text-red-400"; }
+
+            // 營養素比例
+            renderMacros(tdee);
+
+            // 生成報告
+            let whtrText = "";
+            if (waist) {
+                const whtr = (waist / height).toFixed(2);
+                whtrText = `腰圍身高比為 ${whtr} (${whtr > 0.5 ? '風險較高' : '健康'})。`;
+            }
+
+            document.getElementById('report-text').innerHTML = `
+                <div class="space-y-3">
+                    <h4 class="font-bold text-white">體能概況</h4>
+                    <p class="text-slate-400 leading-relaxed">您的 BMR 為 ${Math.round(tdee/1.2)} kcal。${whtrText} 建議維持體脂肪率於 ${gender === 'male' ? '15-20%' : '20-25%'} 之間以獲得最佳荷爾蒙平衡。</p>
+                </div>
+                <div class="space-y-3">
+                    <h4 class="font-bold text-white">營養干預</h4>
+                    <p class="text-slate-400 leading-relaxed">基於您的 TDEE，每日攝取若低於 ${tdee - 500} kcal 將進入減脂週期。請確保蛋白質攝取量達 ${Math.round(weight * 1.6)}g 以上以防止肌肉流失。</p>
+                </div>
+                <div class="space-y-3">
+                    <h4 class="font-bold text-white">生活優化</h4>
+                    <p class="text-slate-400 leading-relaxed">每日建議飲水 ${water}ml，並於訓練前後增加 300ml。考慮到您的活動等級，建議每週安排至少 3 次阻力訓練。</p>
+                </div>
+            `;
+        }
+
+        function renderMacros(tdee) {
+            const protein = Math.round((tdee * 0.3) / 4);
+            const carb = Math.round((tdee * 0.4) / 4);
+            const fat = Math.round((tdee * 0.3) / 9);
+
+            document.getElementById('macro-container').innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex justify-between items-end">
+                        <span class="text-sm font-bold text-slate-300">蛋白質 (30%)</span>
+                        <span class="text-sm font-black text-blue-400">${protein}g</span>
+                    </div>
+                    <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                        <div class="bg-blue-500 h-full" style="width: 30%"></div>
+                    </div>
+                    
+                    <div class="flex justify-between items-end">
+                        <span class="text-sm font-bold text-slate-300">碳水化合物 (40%)</span>
+                        <span class="text-sm font-black text-emerald-400">${carb}g</span>
+                    </div>
+                    <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                        <div class="bg-emerald-500 h-full" style="width: 40%"></div>
+                    </div>
+
+                    <div class="flex justify-between items-end">
+                        <span class="text-sm font-bold text-slate-300">優質脂肪 (30%)</span>
+                        <span class="text-sm font-black text-purple-400">${fat}g</span>
+                    </div>
+                    <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                        <div class="bg-purple-500 h-full" style="width: 30%"></div>
+                    </div>
+                </div>
+                <div class="mt-6 p-4 bg-slate-900/50 rounded-2xl text-[10px] text-slate-500 leading-normal">
+                    * 宏量元素比例根據均衡飲食法計算。若有特殊生酮或低碳需求，請諮詢專業教練。
+                </div>
+            `;
+        }
+
+        function saveData(bmi) {
+            const date = new Date().toLocaleDateString('zh-TW', {month:'2-digit', day:'2-digit'});
+            history.unshift({ bmi: parseFloat(bmi), date });
+            if (history.length > 10) history.pop();
+            localStorage.setItem('prohealth_v2_data', JSON.stringify(history));
+            
+            if (!chart) initChart();
+            else {
+                chart.data.labels = history.map(h => h.date).reverse();
+                chart.data.datasets[0].data = history.map(h => h.bmi).reverse();
+                chart.update();
+            }
+        }
+
+        window.onload = () => {
+            if (history.length > 0) initChart();
+        };
+    </script>
+</body>
+</html>
